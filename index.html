@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TensorFlow.js - Regresión Lineal</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7fe;
+            --header-bg: #1a1c2c;
+            --primary-purple: #7b61ff;
+            --secondary-green: #34a853;
+            --dark-card: #12141d;
+            --text-gray: #6b7280;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Header Estilo */
+        .header {
+            background-color: var(--header-bg);
+            width: 100%;
+            color: white;
+            text-align: center;
+            padding: 20px 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .formula-badge {
+            background: rgba(255,255,255,0.1);
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Contenedor de Tarjetas */
+        .main-container {
+            width: 90%;
+            max-width: 500px;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 24px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        h3 { margin-top: 0; color: #333; display: flex; align-items: center; gap: 10px; }
+
+        /* Estados y Botones */
+        .status-box {
+            background-color: #e6fcf5;
+            border: 1px solid var(--secondary-green);
+            color: #2b8a3e;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-size: 1em;
+        }
+
+        button:active { transform: scale(0.98); }
+
+        .btn-train { background-color: var(--primary-purple); color: white; }
+        .btn-predict { background-color: var(--secondary-green); color: white; margin-top: 10px; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* Inputs */
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            box-sizing: border-box;
+            font-size: 1.1em;
+            margin-top: 10px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input:focus { border-color: var(--primary-purple); }
+
+        /* Panel de Resultado */
+        .result-panel {
+            background-color: var(--dark-card);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+            text-align: center;
+            color: white;
+        }
+
+        .result-label { color: var(--text-gray); font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; }
+        .result-value { font-size: 2.2em; color: #ffca28; margin: 10px 0; font-weight: bold; }
+        .result-formula { font-size: 0.7em; color: #444; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>TensorFlow.js</h2>
+        <div class="formula-badge">📈 y = 2x + 6</div>
+        <p style="font-size: 0.8em; color: #888;">Regresión lineal secuencial</p>
+    </div>
+
+    <div class="main-container">
+        
+        <div class="card">
+            <h3><span>🏋️</span> Entrenar Modelo</h3>
+            <div id="status-training" class="status-box">
+                ✅ ¡Entrenamiento completado! Modelo listo para predecir.
+            </div>
+            <button id="train-btn" class="btn-train" onclick="startTraining()">
+                ▶ Empezar Entrenamiento
+            </button>
+        </div>
+
+        <div class="card" id="predict-card" style="opacity: 0.5; pointer-events: none;">
+            <h3><span>📏</span> Predecir valor</h3>
+            <label style="color: var(--text-gray); font-size: 0.9em;">Valor X</label>
+            <input type="number" id="inputValue" placeholder="Ej: 4">
+            
+            <button class="btn-predict" onclick="predictValue()">
+                ✎ Predecir
+            </button>
+
+            <div class="result-panel">
+                <div class="result-label">🗒 Resultado de la predicción</div>
+                <div id="result-display" class="result-value">0.0000</div>
+                <div class="result-formula">y = peso * x + sesgo</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let model;
+
+        async function startTraining() {
+            const trainBtn = document.getElementById('train-btn');
+            const statusBox = document.getElementById('status-training');
+            
+            trainBtn.disabled = true;
+            trainBtn.innerText = "Entrenando (Espere...)";
+
+            // Crear modelo
+            model = tf.sequential();
+            model.add(tf.layers.dense({ units: 1, inputShape: [1] }));
+
+            model.compile({
+                loss: 'meanSquaredError',
+                optimizer: 'sgd'
+            });
+
+            // Datos para y = 2x + 6 (9 valores desde -6)
+            // x: [-6, -5, -4, -3, -2, -1, 0, 1, 2]
+            // y: [-6, -4, -2, 0, 2, 4, 6, 8, 10]
+            const xs = tf.tensor2d([-6, -5, -4, -3, -2, -1, 0, 1, 2], [9, 1]);
+            const ys = tf.tensor2d([-6, -4, -2, 0, 2, 4, 6, 8, 10], [9, 1]);
+
+            // Entrenamiento (mínimo 350 épocas según consigna)
+            await model.fit(xs, ys, { epochs: 400 });
+
+            // Finalización
+            statusBox.style.display = "flex";
+            trainBtn.style.display = "none";
+            
+            // Habilitar sección de predicción
+            const predictCard = document.getElementById('predict-card');
+            predictCard.style.opacity = "1";
+            predictCard.style.pointerEvents = "auto";
+        }
+
+        function predictValue() {
+            const xInput = document.getElementById('inputValue').value;
+            if (xInput === "") return alert("Ingresa un número");
+
+            const xVal = parseFloat(xInput);
+            
+            // Predicción
+            const tensorInput = tf.tensor2d([xVal], [1, 1]);
+            const output = model.predict(tensorInput);
+            const prediction = output.dataSync()[0];
+
+            // Mostrar resultado
+            document.getElementById('result-display').innerText = prediction.toFixed(6);
+        }
+    </script>
+</body>
+</html>
