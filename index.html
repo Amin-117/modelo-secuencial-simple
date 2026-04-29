@@ -3,8 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TensorFlow.js - Regresión Lineal</title>
+    <title>TensorFlow.js - Regresión Lineal con Gráfica</title>
+    <!-- Cargamos TensorFlow.js y la librería de Visualización vía CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-vis"></script>
+    
     <style>
         :root {
             --bg-color: #f4f7fe;
@@ -24,7 +27,6 @@
             align-items: center;
         }
 
-        /* Header Estilo */
         .header {
             background-color: var(--header-bg);
             width: 100%;
@@ -43,7 +45,6 @@
             border: 1px solid rgba(255,255,255,0.2);
         }
 
-        /* Contenedor de Tarjetas */
         .main-container {
             width: 90%;
             max-width: 500px;
@@ -60,7 +61,6 @@
 
         h3 { margin-top: 0; color: #333; display: flex; align-items: center; gap: 10px; }
 
-        /* Estados y Botones */
         .status-box {
             background-color: #e6fcf5;
             border: 1px solid var(--secondary-green);
@@ -90,12 +90,10 @@
         }
 
         button:active { transform: scale(0.98); }
-
         .btn-train { background-color: var(--primary-purple); color: white; }
         .btn-predict { background-color: var(--secondary-green); color: white; margin-top: 10px; }
         button:disabled { background-color: #ccc; cursor: not-allowed; }
 
-        /* Inputs */
         input {
             width: 100%;
             padding: 15px;
@@ -110,7 +108,6 @@
 
         input:focus { border-color: var(--primary-purple); }
 
-        /* Panel de Resultado */
         .result-panel {
             background-color: var(--dark-card);
             border-radius: 20px;
@@ -131,7 +128,7 @@
     <div class="header">
         <h2>TensorFlow.js</h2>
         <div class="formula-badge">📈 y = 2x + 6</div>
-        <p style="font-size: 0.8em; color: #888;">Regresión lineal secuencial</p>
+        <p style="font-size: 0.8em; color: #888;">Regresión lineal con visualización de pérdida</p>
     </div>
 
     <div class="main-container">
@@ -139,7 +136,7 @@
         <div class="card">
             <h3><span>🏋️</span> Entrenar Modelo</h3>
             <div id="status-training" class="status-box">
-                ✅ ¡Entrenamiento completado! Modelo listo para predecir.
+                ✅ ¡Entrenamiento completado! Panel de pérdida generado.
             </div>
             <button id="train-btn" class="btn-train" onclick="startTraining()">
                 ▶ Empezar Entrenamiento
@@ -172,9 +169,9 @@
             const statusBox = document.getElementById('status-training');
             
             trainBtn.disabled = true;
-            trainBtn.innerText = "Entrenando (Espere...)";
+            trainBtn.innerText = "Entrenando (Mira la gráfica...)";
 
-            // Crear modelo
+            // 1. Crear el modelo
             model = tf.sequential();
             model.add(tf.layers.dense({ units: 1, inputShape: [1] }));
 
@@ -183,20 +180,35 @@
                 optimizer: 'sgd'
             });
 
-            // Datos para y = 2x + 6 (9 valores desde -6)
-            // x: [-6, -5, -4, -3, -2, -1, 0, 1, 2]
-            // y: [-6, -4, -2, 0, 2, 4, 6, 8, 10]
+            // 2. Datos (y = 2x + 6)
             const xs = tf.tensor2d([-6, -5, -4, -3, -2, -1, 0, 1, 2], [9, 1]);
             const ys = tf.tensor2d([-6, -4, -2, 0, 2, 4, 6, 8, 10], [9, 1]);
 
-            // Entrenamiento (mínimo 350 épocas según consigna)
-            await model.fit(xs, ys, { epochs: 400 });
+            // --- INTEGRACIÓN DE LA GRÁFICA ---
+            // Definimos el contenedor del visor lateral
+            const container = { 
+                name: 'Evolución de la Pérdida (Loss)', 
+                tab: 'Entrenamiento' 
+            };
+            
+            // Usamos tfvis.show.fitCallbacks para capturar y graficar automáticamente
+            const metrics = ['loss'];
+            const callbacks = tfvis.show.fitCallbacks(container, metrics, { 
+                height: 200, 
+                callbacks: ['onEpochEnd'] 
+            });
+            // ---------------------------------
 
-            // Finalización
+            // 3. Entrenamiento con el callback de visualización
+            await model.fit(xs, ys, { 
+                epochs: 400, 
+                callbacks: callbacks // Pasamos aquí la configuración de la gráfica
+            });
+
+            // 4. Finalización
             statusBox.style.display = "flex";
             trainBtn.style.display = "none";
             
-            // Habilitar sección de predicción
             const predictCard = document.getElementById('predict-card');
             predictCard.style.opacity = "1";
             predictCard.style.pointerEvents = "auto";
@@ -208,12 +220,10 @@
 
             const xVal = parseFloat(xInput);
             
-            // Predicción
             const tensorInput = tf.tensor2d([xVal], [1, 1]);
             const output = model.predict(tensorInput);
             const prediction = output.dataSync()[0];
 
-            // Mostrar resultado
             document.getElementById('result-display').innerText = prediction.toFixed(6);
         }
     </script>
